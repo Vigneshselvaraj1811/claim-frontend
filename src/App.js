@@ -9,15 +9,33 @@ async function processClaim(claimId, file, onProgress) {
   formData.append("claim_id", claimId);
   formData.append("file", file);
 
+  // allow long-running request
+  const controller = new AbortController();
+
+  const timeout = setTimeout(() => {
+    console.warn("Request taking long time...");
+    // do NOT abort, just warn
+  }, 120000); // 2 minutes
+
   const res = await fetch(`${API_BASE}/api/process`, {
     method: "POST",
     body: formData,
+    signal: controller.signal,
   });
 
+  clearTimeout(timeout);
+
   if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    throw new Error(err.detail || `Server error ${res.status}`);
+    let message = `Server error ${res.status}`;
+
+    try {
+      const err = await res.json();
+      message = err.detail || message;
+    } catch {}
+
+    throw new Error(message);
   }
+
   return res.json();
 }
 
